@@ -33,12 +33,20 @@ if [ ! -d "$requested_folder" ] ; then
     echo "error: the folder to be shared $requested_folder does not exist or is not a directory" >&2
     exit 2
 fi
+# dom0 only checked the path as text.  Refuse paths that go through a
+# symlink, and serve the directory we are in (not the path) so a later
+# rename cannot redirect qfsd.
+cd -P -- "$requested_folder" || exit 2
+if [ "$(pwd -P)" != "$requested_folder" ] ; then
+    echo "error: the folder to be shared $requested_folder is reached through a symlink" >&2
+    exit 126
+fi
 # Good news!  The folder exists, and is within the scope of the
 # permissions that have been granted to the caller.  We proceed
 # and signal to the caller that we are about to start qfsd.
 echo ok
 
-exec /usr/bin/qfsd 0 1 "$requested_folder" || {
+exec /usr/bin/qfsd 0 1 . || {
     ret=$?
     echo "error: qfsd is not installed" >&2
     exit $ret
